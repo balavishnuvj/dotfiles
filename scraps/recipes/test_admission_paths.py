@@ -31,7 +31,7 @@ class SafeAdmissionTests(unittest.TestCase):
             call.assert_not_called()
 
     def test_post_checkout_warning_never_calls_git_or_deletes(self):
-        with patch.object(gate, 'measure', return_value=100_000_000_000), patch.object(gate, 'log_warning') as log, patch.object(gate.subprocess, 'run') as run, patch.object(gate.subprocess, 'call') as call:
+        with patch.object(gate, 'measure', return_value=104_857_600 * 1024), patch.object(gate, 'log_warning') as log, patch.object(gate.subprocess, 'run') as run, patch.object(gate.subprocess, 'call') as call:
             self.assertEqual(gate.warn_checkout(), 0)
             log.assert_called_once()
             run.assert_not_called()
@@ -72,7 +72,7 @@ class HookTests(unittest.TestCase):
         import sys
         from pathlib import Path
         hook = str(Path(gate.__file__).parent / 'git-hooks' / 'post-checkout')
-        with patch.object(sys, 'argv', [hook, '0'*40, '1'*40, '1']), patch.object(gate, 'measure', return_value=100_000_000_000), patch.object(gate, 'log_warning') as log, patch.object(gate.subprocess, 'check_output', return_value='/nonexistent/repo/.git'), patch.object(gate.subprocess, 'run') as run, patch.object(gate.subprocess, 'call') as call:
+        with patch.object(sys, 'argv', [hook, '0'*40, '1'*40, '1']), patch.object(gate, 'measure', return_value=104_857_600 * 1024), patch.object(gate, 'log_warning') as log, patch.object(gate.subprocess, 'check_output', return_value='/nonexistent/repo/.git'), patch.object(gate.subprocess, 'run') as run, patch.object(gate.subprocess, 'call') as call:
             runpy.run_path(hook, run_name='__main__')
             log.assert_called_once()
             run.assert_not_called()
