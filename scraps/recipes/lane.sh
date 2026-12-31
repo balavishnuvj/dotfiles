@@ -132,13 +132,13 @@ create)
     git worktree prune
     if git ls-remote --exit-code --heads origin '$branch' >/dev/null; then
       git fetch --quiet origin '$branch'
-      python3 -c \"import base64;exec(base64.b64decode('$gate'))\" --host \"\$(hostname -s)\" /usr/bin/git worktree add --quiet -B 'lane/$feat' \"$L\" \"origin/$branch\"
+      python3 -c \"import base64;exec(base64.b64decode('$gate'))\" /usr/bin/git worktree add --quiet -B 'lane/$feat' \"$L\" \"origin/$branch\"
     elif [ '$repo' = chakor ]; then
       echo 'ERROR: push the Chakor branch and mirror it before creating a lane' >&2
       exit 1
     else
       echo '  branch $branch not on origin yet -- lane starts from origin/main'
-      python3 -c \"import base64;exec(base64.b64decode('$gate'))\" --host \"\$(hostname -s)\" /usr/bin/git worktree add --quiet -B 'lane/$feat' \"$L\" origin/main
+      python3 -c \"import base64;exec(base64.b64decode('$gate'))\" /usr/bin/git worktree add --quiet -B 'lane/$feat' \"$L\" origin/main
     fi
     cd \"$L\"
     $(install_cmd "$repo")

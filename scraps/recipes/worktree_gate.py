@@ -10,6 +10,7 @@ from pathlib import Path
 import subprocess
 import sys
 
+TARGET = 50 * 1024**3
 WARN = 75 * 1024**3
 LIMIT = 100 * 1024**3
 MIN_FREE = 10_000_000_000
@@ -139,6 +140,13 @@ def git_is_safe(path):
         return False
     if (path / common.stdout.strip()).resolve() == Path(actual.stdout.strip()).resolve():
         return False  # main checkout
+    listing = git('worktree', 'list', '--porcelain', '-z')
+    if listing.returncode:
+        return False
+    entries = [entry.split('\0') for entry in listing.stdout.split('\0\0') if entry]
+    matching = [entry for entry in entries if entry[0] == f'worktree {top.stdout.strip()}']
+    if len(matching) != 1 or any(field == 'locked' or field.startswith('locked ') for field in matching[0]):
+        return False
     refs = git('ls-remote', '--heads', '--tags', 'origin')
     if refs.returncode or not refs.stdout.strip():
         return False
@@ -197,7 +205,7 @@ def admit(command, target_host=None):
         with creation_lock() as fd:
             size = measure()
             if size >= WARN:
-                print(f'WARNING: worktree roots use {size / 1024**3:.2f} GiB; target 50 GiB, limit 100 GiB. Running safe cleanup.', file=sys.stderr)
+                print(f'WARNING: worktree roots use {size / 1024**3:.2f} GiB; target {TARGET // 1024**3} GiB, limit 100 GiB. Running safe cleanup.', file=sys.stderr)
                 cleanup()
                 size = measure()
             if size >= LIMIT:

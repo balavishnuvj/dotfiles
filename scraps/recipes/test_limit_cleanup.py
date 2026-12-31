@@ -77,6 +77,7 @@ class CleanupTests(unittest.TestCase):
             elif args == ['rev-parse', '--show-toplevel']: output, code = str(tree), 0
             elif args == ['rev-parse', '--git-common-dir']: output, code = '/fake/source/.git', 0
             elif args == ['rev-parse', '--absolute-git-dir']: output, code = '/fake/source/.git/worktrees/tree', 0
+            elif args == ['worktree', 'list', '--porcelain', '-z']: output, code = 'worktree /fake/tree\0HEAD abc\0\0', 0
             elif args[0] == 'ls-remote': output, code = 'a' * 40 + '\trefs/heads/main\n', 0
             elif args[0] == 'merge-base': output, code = '', 1
             else: raise AssertionError(args)
@@ -135,12 +136,12 @@ class CleanupTests(unittest.TestCase):
             call.assert_not_called()
 
     def test_cleanup_runs_at_warning_then_remeasures(self):
-        with patch.object(gate, 'measure', side_effect=[gate.WARN, gate.WARN]), patch.object(gate, 'cleanup') as clean, patch.object(gate, 'free_bytes', return_value=gate.MIN_FREE), patch.object(gate.subprocess, 'call', return_value=0), contextlib.redirect_stderr(io.StringIO()):
+        with patch.object(gate, 'measure', side_effect=[78_643_200 * 1024, 78_643_200 * 1024]), patch.object(gate, 'cleanup') as clean, patch.object(gate, 'free_bytes', return_value=gate.MIN_FREE), patch.object(gate.subprocess, 'call', return_value=0), contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(gate.admit(['git']), 0)
             clean.assert_called_once()
 
     def test_hard_limit_after_cleanup_refuses(self):
-        with patch.object(gate, 'measure', side_effect=[gate.LIMIT, gate.LIMIT]), patch.object(gate, 'cleanup'), patch.object(gate.subprocess, 'call') as call, contextlib.redirect_stderr(io.StringIO()):
+        with patch.object(gate, 'measure', side_effect=[104_857_600 * 1024, 104_857_600 * 1024]), patch.object(gate, 'cleanup'), patch.object(gate.subprocess, 'call') as call, contextlib.redirect_stderr(io.StringIO()):
             self.assertNotEqual(gate.admit(['git']), 0)
             call.assert_not_called()
 
