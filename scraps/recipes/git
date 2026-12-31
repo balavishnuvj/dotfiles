@@ -1,0 +1,10 @@
+#!/usr/bin/env python3
+"""Gate worktree adds made through the installed Git shim."""
+import os
+import sys
+import worktree_gate
+
+args = sys.argv[1:]
+if worktree_gate.is_worktree_add(args):
+    sys.exit(worktree_gate.admit(['/usr/bin/git', *args]))
+os.execv('/usr/bin/git', ['/usr/bin/git', *args])
