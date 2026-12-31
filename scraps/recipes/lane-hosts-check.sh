@@ -44,3 +44,22 @@ case "$output" in
   *) printf 'FAIL: refusal was not reported: %s\n' "$output" >&2; exit 1 ;;
 esac
 echo 'PASS: create --host spark is refused before SSH'
+
+# Saved state can outlive a change to the allowed host list. Exercise every
+# command that connects using HOST, with SSH still stubbed above.
+trap 'rm -f "$state/$feature"' EXIT
+for command in sync run bg logs changed shell destroy; do
+  printf 'HOST=spark\nREPO=deskie\nBRANCH=self-check\n' > "$state/$feature"
+  if output=$(bash "$lane" "$command" "$feature" 2>&1); then
+    echo "FAIL: $command with saved spark host succeeded" >&2
+    exit 1
+  fi
+  case "$output" in
+    *'FAIL: SSH was called'*) echo "FAIL: $command called SSH" >&2; exit 1 ;;
+  esac
+  case "$output" in
+    *'DGX Spark is banned'*) ;;
+    *) printf 'FAIL: %s did not report refusal: %s\n' "$command" "$output" >&2; exit 1 ;;
+  esac
+  echo "PASS: $command refuses saved spark host before SSH"
+done

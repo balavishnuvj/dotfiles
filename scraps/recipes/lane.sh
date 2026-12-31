@@ -52,9 +52,13 @@ lane_dir() { echo "\$HOME/lanes/$1"; }
 
 # Every remote command runs in bash with the devbox env loaded (Node 24 first on
 # PATH, NODE_AUTH_TOKEN, shared TURBO_CACHE_DIR), at low priority.
+refuse_spark() {
+  if [ "$1" = spark ]; then echo "ERROR: DGX Spark is banned (decisions.md 2026-12-03)" >&2; return 1; fi
+}
+
 rsh() {  # host script
   local h="$1"; shift
-  if [ "$h" = spark ]; then echo "ERROR: DGX Spark is banned (decisions.md 2026-12-03)" >&2; return 1; fi
+  refuse_spark "$h" || return 1
   local target="$h" remote="bash -s"
   [ "$h" = asus ] && { target=devbox-asus; remote="wsl -d Ubuntu -- bash -s"; }
   # tr: Windows' ssh can interleave NULs into WSL output.
@@ -98,6 +102,7 @@ load_state() {
   [ -f "$STATE/$feat" ] || { echo "ERROR: no lane '$feat' (see: $0 list)" >&2; exit 1; }
   # shellcheck disable=SC1090
   . "$STATE/$feat"   # HOST REPO BRANCH
+  refuse_spark "$HOST" || exit 1
 }
 
 install_cmd() {
