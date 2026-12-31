@@ -1,0 +1,49 @@
+"""Exercise admission with fake measurements and child commands."""
+import contextlib
+import io
+import tempfile
+import threading
+import time
+from pathlib import Path
+import unittest
+from unittest.mock import patch
+import worktree_gate as gate
+
+class GateTests(unittest.TestCase):
+    def test_thresholds_in_decimal_bytes(self):
+        for size, code, warning in [(74_999_999_999, 0, False), (75_000_000_000, 0, True), (99_999_999_999, 0, True), (100_000_000_000, 1, True)]:
+            with self.subTest(size=size), patch.object(gate, 'measure', return_value=size), patch.object(gate.subprocess, 'call', return_value=0) as call, contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(gate.admit(['git', 'worktree', 'add']), code)
+                self.assertEqual('WARNING' in err.getvalue(), warning)
+                self.assertEqual(call.called, code == 0)
+
+    def test_measure_failure_refuses_creation(self):
+        with patch.object(gate, 'measure', side_effect=OSError('failed')), patch.object(gate.subprocess, 'call') as call, contextlib.redirect_stderr(io.StringIO()):
+            self.assertNotEqual(gate.admit(['git']), 0)
+            call.assert_not_called()
+
+    def test_lock_serializes_competing_admissions(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(gate.Path, 'home', return_value=Path(directory)):
+            active = 0
+            peak = 0
+            mutex = threading.Lock()
+            def run():
+                nonlocal active, peak
+                with gate.creation_lock():
+                    with mutex:
+                        active += 1
+                        peak = max(peak, active)
+                    time.sleep(.1)
+                    with mutex:
+                        active -= 1
+            threads = [threading.Thread(target=run) for _ in range(2)]
+            for thread in threads: thread.start()
+            for thread in threads: thread.join()
+            self.assertEqual(peak, 1)
+
+    def test_child_failure_propagates(self):
+        with patch.object(gate, 'measure', return_value=0), patch.object(gate.subprocess, 'call', return_value=42):
+            self.assertEqual(gate.admit(['git']), 42)
+
+if __name__ == '__main__':
+    unittest.main()
