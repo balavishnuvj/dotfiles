@@ -124,6 +124,7 @@ create)
   [ -f "$STATE/$feat" ] && { echo "ERROR: lane '$feat' exists; use sync" >&2; exit 1; }
   [ -n "$host" ] || host=$(pick_host) || { echo "ALL HOSTS BUSY -- use remote-dev-vm-wt.sh" >&2; exit 3; }
   R=$(repo_dir "$host" "$repo"); L=$(lane_dir "$feat")
+  gate=$(base64 < "$(dirname "$0")/worktree_gate.py" | tr -d "\n") || exit 1
   rsh "$host" "
     set -e
     cd \"$R\"
@@ -131,13 +132,13 @@ create)
     git worktree prune
     if git ls-remote --exit-code --heads origin '$branch' >/dev/null; then
       git fetch --quiet origin '$branch'
-      git worktree add --quiet -B 'lane/$feat' \"$L\" \"origin/$branch\"
+      python3 -c \"import base64;exec(base64.b64decode('$gate'))\" git worktree add --quiet -B 'lane/$feat' \"$L\" \"origin/$branch\"
     elif [ '$repo' = chakor ]; then
       echo 'ERROR: push the Chakor branch and mirror it before creating a lane' >&2
       exit 1
     else
       echo '  branch $branch not on origin yet -- lane starts from origin/main'
-      git worktree add --quiet -B 'lane/$feat' \"$L\" origin/main
+      python3 -c \"import base64;exec(base64.b64decode('$gate'))\" git worktree add --quiet -B 'lane/$feat' \"$L\" origin/main
     fi
     cd \"$L\"
     $(install_cmd "$repo")
