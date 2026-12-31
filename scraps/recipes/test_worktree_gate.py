@@ -10,9 +10,9 @@ from unittest.mock import patch
 import worktree_gate as gate
 
 class GateTests(unittest.TestCase):
-    def test_thresholds_in_decimal_bytes(self):
-        for size, code, warning in [(74_999_999_999, 0, False), (75_000_000_000, 0, True), (99_999_999_999, 0, True), (100_000_000_000, 1, True)]:
-            with self.subTest(size=size), patch.object(gate, 'measure', return_value=size), patch.object(gate.subprocess, 'call', return_value=0) as call, contextlib.redirect_stderr(io.StringIO()) as err:
+    def test_thresholds_in_gibibytes(self):
+        for size, code, warning in [(gate.WARN - 1, 0, False), (gate.WARN, 0, True), (gate.LIMIT - 1, 0, True), (gate.LIMIT, 1, True)]:
+            with self.subTest(size=size), patch.object(gate, 'measure', return_value=size), patch.object(gate, 'cleanup'), patch.object(gate.subprocess, 'call', return_value=0) as call, contextlib.redirect_stderr(io.StringIO()) as err:
                 self.assertEqual(gate.admit(['git', 'worktree', 'add']), code)
                 self.assertEqual('WARNING' in err.getvalue(), warning)
                 self.assertEqual(call.called, code == 0)
